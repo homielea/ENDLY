@@ -8,7 +8,7 @@ _Updated after each increment. Distinguishes deployed, pushed, and local-only wo
   https://claude.ai/artifact/WvuT22XgnbTdBBGRufTacX
   (only Lea can open it while signed in; sharing is controlled from the page's Share menu).
   Verified by reading the published page back. It matches `dist/artifact.html`.
-- Pushed: branch `claude/blissful-ritchie-2adold` on https://github.com/homielea/ENDLY.
+- Pushed: branch `main` on https://github.com/homielea/ENDLY (created 2026-12-04 from `af360cd`, replacing the old branch name `claude/blissful-ritchie-2adold`, which stays until the default branch is switched to `main` in GitHub settings).
 - Local-only: nothing (dist/ and node_modules/ are build outputs and are gitignored).
 
 ## Repository visibility (decision on record)
