@@ -1,0 +1,34 @@
+ ✓ tests/summary.test.ts (2 tests) 15ms
+ ✓ tests/care.test.ts (6 tests) 15ms
+ ✓ tests/restore.test.ts (5 tests) 16ms
+ ✓ tests/store.test.ts (9 tests) 5ms
+ Test Files  4 passed (4)
+      Tests  22 passed (22)
+✓ 9 modules transformed.
+✓ built in 149ms
+  ✓ dashboard shows three paths, prototype label, no pressure devices
+  ✓ Family conversations: next, back, skip, pause, resume, reload
+  ✓ Life, legacy, and goodbyes: next, back, skip, pause, resume, reload
+  ✓ Family-business succession: next, back, skip, pause, resume, reload
+  ✓ wishes stay editable across reloads
+  ✓ preparation notes are labelled and persist
+  ✓ user text renders safely everywhere
+  ✓ summary export contains saved text with correct labels
+  ✓ copy falls back to selectable text when clipboard is blocked
+  ✓ delete asks for confirmation, can cancel, then clears local data
+  ✓ restore: export, delete, then paste back every note
+  ✓ restore: file upload, replace warning, cancel, and bad input
+  ✓ clear one part at a time, each with confirmation
+  ✓ larger text: toggles, persists, survives restore
+  ✓ shows a clear warning when the browser blocks saving
+  ✓ keyboard only: skip link, nav, path, notes
+  ✓ phone layout: no sideways scroll, large targets, nav works
+  ✓ artifact build works inside a frame (as deployed)
+  ✓ cuidados: "Quiero hablar de mis deseos", next step saved, survives reload
+  ✓ cuidados: "Quiero iniciar una conversación con alguien", skip the next step
+  ✓ cuidados: large-print card has no private notes; print preview on a narrow screen
+  ✓ cuidados: inside the frame (as deployed), no print button, flow still works
+  ✓ cuidados: phone screenshots, larger text
+  ✓ screenshots for review
+  ✓ screenshots phone + dark
+25 passed, 0 failed

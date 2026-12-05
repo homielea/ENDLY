@@ -7,6 +7,8 @@ import {
   PREP_CATEGORIES,
   PREP_FIELDS,
   getPath,
+  getCareStart,
+  CARE_FLOW,
   type GuidedPath,
   type PathId,
 } from './content';
@@ -24,6 +26,10 @@ import {
   clearWishes,
   clearPrepCategory,
   pathHasNotes,
+  resetCare,
+  careHasNotes,
+  careHasNextStep,
+  type CareStage,
   type Route,
   type State,
 } from './store';
@@ -122,6 +128,7 @@ document.addEventListener('visibilitychange', () => {
 
 const HASH_FOR_VIEW: Record<Exclude<Route['view'], 'path'>, string> = {
   home: 'home',
+  care: 'cuidados',
   wishes: 'wishes',
   preparation: 'preparation',
   summary: 'summary',
@@ -435,6 +442,14 @@ function renderHome(): HTMLElement[] {
       h('h2', { id: 'paths-heading', class: 'section-title' }, 'Choose a path'),
       h('div', { class: 'path-grid' }, PATHS.map(pathCard)),
     ),
+    h('section', { 'aria-labelledby': 'care-heading', class: 'stack', lang: 'es' },
+      h('h2', { id: 'care-heading', class: 'section-title' }, 'En español'),
+      h('div', { class: 'link-grid' },
+        linkCard(CARE_FLOW.title, state.care.start
+          ? 'Continúa donde lo dejaste. Dos puntos de partida, una tarjeta en letra grande y un siguiente paso opcional.'
+          : 'Dos puntos de partida, una tarjeta en letra grande y un siguiente paso opcional.', { view: 'care' }),
+      ),
+    ),
     h('section', { 'aria-labelledby': 'more-heading', class: 'stack' },
       h('h2', { id: 'more-heading', class: 'section-title' }, 'Your own notes'),
       h('div', { class: 'link-grid' },
@@ -593,6 +608,223 @@ function renderPath(path: GuidedPath): HTMLElement[] {
         })
       : null,
   ].filter(Boolean) as HTMLElement[];
+}
+
+// ---------------------------------------------------------------------------
+// Spanish care-wishes flow: two starting points, one question, an optional
+// next step, and a large-print card that never contains private notes.
+// ---------------------------------------------------------------------------
+
+/** Where "Volver" on the card goes. Not saved: after a reload it returns to the question. */
+let cardReturn: CareStage = 'talk';
+
+function careTextInput(opts: { id: string; label: string; hint: string; value: string; onInput: (v: string) => void }): HTMLElement {
+  const input = h('input', { type: 'text', id: opts.id, name: opts.id, 'aria-describedby': `${opts.id}-hint`, autocomplete: 'off' });
+  input.value = opts.value;
+  input.addEventListener('input', () => {
+    opts.onInput(input.value);
+    scheduleSave();
+  });
+  input.addEventListener('blur', flushSave);
+  return h('div', { class: 'field' },
+    h('label', { for: opts.id }, opts.label),
+    h('p', { class: 'hint', id: `${opts.id}-hint` }, opts.hint),
+    input,
+  );
+}
+
+function renderCare(): HTMLElement[] {
+  const care = state.care;
+  const go = (stage: CareStage) => {
+    flushSave();
+    if (stage === 'card') cardReturn = care.stage === 'card' ? 'talk' : care.stage;
+    care.stage = stage;
+    persistRoute();
+    render(true);
+  };
+
+  const header = (title: string, step: string | null) => [
+    h('p', { class: 'back-link no-print' }, h('a', {
+      href: '#home',
+      onclick: (e: MouseEvent) => { e.preventDefault(); navigate({ view: 'home' }); },
+    }, '← Inicio')),
+    h('p', { class: 'eyebrow no-print' }, CARE_FLOW.title),
+    step ? h('p', { class: 'step-count no-print' }, step) : null,
+    h('h1', { tabindex: '-1', class: 'no-print' }, title),
+  ];
+
+  const start = care.start ? getCareStart(care.start) : null;
+
+  if (!start || care.stage === 'start') {
+    return [
+      ...header('¿Por dónde quieres empezar?', null),
+      h('p', { class: 'lede' }, CARE_FLOW.intro),
+      h('p', { class: 'caution' }, 'Prototipo: usa información de ejemplo, no datos reales. Las notas se quedan solo en este navegador y no son un documento legal ni médico.'),
+      flashNotice(),
+      storageWarning(),
+      h('div', { class: 'care-choices', role: 'group', 'aria-label': 'Puntos de partida' },
+        CARE_FLOW.starts.map((s) =>
+          h('button', {
+            type: 'button',
+            class: 'care-choice',
+            'data-start': s.id,
+            'aria-pressed': care.start === s.id ? 'true' : 'false',
+            onclick: () => {
+              care.start = s.id;
+              saveNow();
+              go('talk');
+            },
+          },
+          h('span', { class: 'care-choice-title' }, s.choice),
+          h('span', { class: 'care-choice-text' }, s.forWhom)),
+        ),
+      ),
+      careHasNotes(care) ? careReset() : null,
+    ].filter(Boolean) as HTMLElement[];
+  }
+
+  if (care.stage === 'card') {
+    return [
+      ...header('Tarjeta para la conversación', null),
+      h('p', { class: 'lede no-print' }, 'Para leer en voz alta o tener a mano. La tarjeta solo lleva el texto preparado, nunca tus notas.'),
+      framed
+        ? h('p', { class: 'hint no-print' }, 'En esta vista no se puede imprimir. Puedes mostrar la tarjeta en la pantalla tal como está.')
+        : null,
+      h('article', { class: 'care-card', 'aria-label': 'Tarjeta en letra grande' },
+        h('p', { class: 'care-card-label' }, 'Para empezar'),
+        h('p', { class: 'care-card-opening' }, `«${start.opening}»`),
+        h('p', { class: 'care-card-label' }, 'Una pregunta'),
+        h('p', { class: 'care-card-question' }, start.question),
+        h('ul', { class: 'care-card-reminders' }, CARE_FLOW.cardReminders.map((r) => h('li', {}, r))),
+      ),
+      h('div', { class: 'controls controls-start no-print' },
+        framed ? null : button('Imprimir tarjeta', () => window.print(), 'btn btn-primary'),
+        button('Volver', () => go(cardReturn), 'btn'),
+      ),
+    ].filter(Boolean) as HTMLElement[];
+  }
+
+  const cardButton = button('Ver tarjeta en letra grande', () => go('card'), 'btn btn-quiet');
+
+  if (care.stage === 'talk') {
+    return [
+      ...header(start.choice, 'Paso 1 de 2'),
+      flashNotice(),
+      storageWarning(),
+      h('article', { class: 'workspace' },
+        h('div', { class: 'starter' },
+          h('h2', { class: 'starter-label' }, 'Una forma de empezar'),
+          h('p', { class: 'starter-text' }, start.opening),
+        ),
+        h('div', { class: 'question-block' },
+          h('h2', { class: 'question-label' }, 'La pregunta'),
+          h('p', { class: 'question' }, start.question),
+        ),
+        h('details', { class: 'consider' },
+          h('summary', {}, 'Si te ayuda, piensa también en'),
+          h('ul', {}, start.consider.map((c) => h('li', {}, c))),
+        ),
+        h('form', { class: 'notes', onsubmit: (e: Event) => e.preventDefault(), 'aria-label': 'Tus notas' },
+          textArea({
+            id: 'care-reflection',
+            label: CARE_FLOW.reflectionLabel,
+            hint: CARE_FLOW.reflectionHint,
+            value: care.reflection,
+            rows: 5,
+            onInput: (v) => { care.reflection = v; },
+          }),
+          saveStatusLine(),
+        ),
+        h('div', { class: 'controls' },
+          button('Cambiar punto de partida', () => go('start'), 'btn'),
+          button('Continuar', () => go('next'), 'btn btn-primary'),
+        ),
+        h('div', { class: 'pause-row' }, cardButton),
+        h('p', { class: 'fine' }, 'Escribir aquí es opcional. Puedes parar cuando quieras; tus notas se guardan en este dispositivo.'),
+      ),
+    ].filter(Boolean) as HTMLElement[];
+  }
+
+  if (care.stage === 'next') {
+    const select = h('select', { id: 'care-when', name: 'care-when' },
+      h('option', { value: '' }, 'Sin elegir'),
+      CARE_FLOW.revisit.map((o) => h('option', { value: o.key }, o.label)),
+    );
+    select.value = care.nextWhen;
+    select.addEventListener('change', () => {
+      care.nextWhen = select.value as typeof care.nextWhen;
+      saveNow();
+    });
+    return [
+      ...header(CARE_FLOW.next.heading, 'Paso 2 de 2 · opcional'),
+      h('p', { class: 'lede' }, 'Si quieres, anota una sola cosa pequeña para después. También puedes omitirlo: no hace falta tener un plan.'),
+      flashNotice(),
+      storageWarning(),
+      h('form', { class: 'notes', onsubmit: (e: Event) => e.preventDefault(), 'aria-label': CARE_FLOW.next.heading },
+        careTextInput({ id: 'care-next-action', label: CARE_FLOW.next.actionLabel, hint: CARE_FLOW.next.actionHint, value: care.nextAction, onInput: (v) => { care.nextAction = v; } }),
+        careTextInput({ id: 'care-next-who', label: CARE_FLOW.next.whoLabel, hint: CARE_FLOW.next.whoHint, value: care.nextWho, onInput: (v) => { care.nextWho = v; } }),
+        h('div', { class: 'field' },
+          h('label', { for: 'care-when' }, CARE_FLOW.next.whenLabel),
+          h('p', { class: 'hint' }, 'Sin fechas límite. Es solo un recordatorio para ti, y Endly no envía avisos.'),
+          select,
+        ),
+        saveStatusLine(),
+      ),
+      h('div', { class: 'controls' },
+        button('Atrás', () => go('talk'), 'btn'),
+        button('Omitir este paso', () => {
+          care.nextSkipped = !careHasNextStep(care);
+          saveNow();
+          go('done');
+        }, 'btn'),
+        button('Guardar y terminar', () => {
+          care.nextSkipped = false;
+          saveNow();
+          go('done');
+        }, 'btn btn-primary'),
+      ),
+      h('p', { class: 'fine' }, 'Anotar un siguiente paso no significa que la familia esté de acuerdo. Se guarda solo en este navegador y no se envía a nadie.'),
+    ].filter(Boolean) as HTMLElement[];
+  }
+
+  // done
+  const when = CARE_FLOW.revisit.find((o) => o.key === care.nextWhen);
+  const hasNext = careHasNextStep(care);
+  return [
+    ...header('Por ahora, es suficiente', null),
+    flashNotice(),
+    storageWarning(),
+    h('p', { class: 'lede' }, 'Has llegado al final de este recorrido. No hace falta haber resuelto nada. Puedes volver cuando quieras, o no volver.'),
+    hasNext
+      ? h('section', { class: 'care-next-summary', 'aria-labelledby': 'care-next-heading' },
+          h('h2', { id: 'care-next-heading' }, CARE_FLOW.next.heading),
+          h('dl', {},
+            care.nextAction.trim() ? [h('dt', {}, CARE_FLOW.next.actionLabel), h('dd', {}, care.nextAction)] : null,
+            care.nextWho.trim() ? [h('dt', {}, CARE_FLOW.next.whoLabel), h('dd', {}, care.nextWho)] : null,
+            when ? [h('dt', {}, CARE_FLOW.next.whenLabel), h('dd', {}, when.label)] : null,
+          ),
+          h('p', { class: 'hint' }, 'Guardado solo en este navegador. No significa que nadie haya dicho que sí.'),
+        )
+      : h('p', { class: 'chip' }, 'Sin siguiente paso por ahora, y está bien.'),
+    h('div', { class: 'controls controls-start' },
+      button('Ver tarjeta en letra grande', () => go('card'), 'btn btn-primary'),
+      button(hasNext ? 'Cambiar el siguiente paso' : 'Anotar un siguiente paso', () => go('next'), 'btn'),
+      button('Volver a la pregunta', () => go('talk'), 'btn'),
+    ),
+    careReset(),
+  ].filter(Boolean) as HTMLElement[];
+}
+
+function careReset(): HTMLElement {
+  return clearControl({
+    id: 'reset-care',
+    buttonLabel: 'Empezar de nuevo…',
+    title: '¿Empezar «Hablar de los cuidados» de nuevo?',
+    body: 'Se borran tus reflexiones y el siguiente paso de este recorrido. Tus otras notas no cambian.',
+    confirmLabel: 'Sí, empezar de nuevo',
+    done: 'Se ha vaciado este recorrido. Puedes elegir un punto de partida cuando quieras.',
+    onConfirm: () => resetCare(state),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -861,7 +1093,7 @@ function renderData(): HTMLElement[] {
 
   confirmBox.append(
     h('h3', { id: 'confirm-title' }, 'Delete everything Endly saved in this browser?'),
-    h('p', {}, 'This removes your conversation notes, your place in each path, your wishes, and your preparation notes. It cannot be undone. If you want a copy, use the Summary page first.'),
+    h('p', {}, 'This removes your conversation notes, your place in each path, the Spanish care conversation and its next step, your wishes, and your preparation notes. It cannot be undone. If you want a copy, use the Summary page first.'),
     h('div', { class: 'controls controls-start' },
       button('Yes, delete everything', () => {
         window.clearTimeout(saveTimer);
@@ -943,6 +1175,10 @@ function render(moveFocus: boolean): void {
       title = `${path.title} · Endly`;
       break;
     }
+    case 'care':
+      children = renderCare();
+      title = `${CARE_FLOW.title} · Endly`;
+      break;
     case 'wishes':
       children = renderWishes();
       title = 'My wishes · Endly';
@@ -964,7 +1200,7 @@ function render(moveFocus: boolean): void {
   }
   applyTextSize();
   main.dataset.view = route.view;
-  main.replaceChildren(h('div', { class: 'wrap view' }, children));
+  main.replaceChildren(h('div', { class: 'wrap view', lang: route.view === 'care' ? 'es' : null }, children));
   document.title = title;
   updateNav(route);
   rendered = { ...route };

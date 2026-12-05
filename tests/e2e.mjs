@@ -430,6 +430,175 @@ await test('artifact build works inside a frame (as deployed)', async (page) => 
   await again.getByText('Restored 1 note.').waitFor();
 });
 
+// --- Spanish care-wishes flow (#cuidados) -------------------------------------------------
+
+const OPEN_SELF = 'He estado pensando en cómo me gustaría que me cuidaran';
+const OPEN_OTHER = 'Hay algo de lo que me gustaría hablar contigo';
+
+await test('cuidados: "Quiero hablar de mis deseos", next step saved, survives reload', async (page) => {
+  await page.getByRole('link', { name: /Hablar de los cuidados/ }).click();
+  assert.equal(new URL(page.url()).hash, '#cuidados');
+  assert.equal(await heading(page), '¿Por dónde quieres empezar?');
+  assert.equal(await page.locator('main .view').getAttribute('lang'), 'es');
+  await page.getByRole('button', { name: /Quiero hablar de mis deseos/ }).click();
+  assert.equal(await heading(page), 'Quiero hablar de mis deseos');
+  assert.match(await page.locator('.starter-text').innerText(), new RegExp(OPEN_SELF));
+  await page.getByLabel('Mis propias reflexiones').fill('Ejemplo ficticio: seguir yendo al huerto los domingos.');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  assert.equal(await heading(page), 'Un posible siguiente paso');
+  await page.getByLabel('Qué', { exact: true }).fill('Tomar un café con la tía Carmen (ficticia)');
+  await page.getByLabel('Quién', { exact: true }).fill('Yo');
+  await page.getByLabel('Cuándo volver a mirarlo').selectOption({ label: 'En unos meses' });
+  await waitSaved(page);
+  await page.getByText('no significa que la familia esté de acuerdo').waitFor();
+  await page.getByRole('button', { name: 'Guardar y terminar' }).click();
+  assert.equal(await heading(page), 'Por ahora, es suficiente');
+  const next = page.locator('.care-next-summary');
+  assert.match(await next.innerText(), /Tomar un café con la tía Carmen[\s\S]*Yo[\s\S]*En unos meses/);
+
+  const data = await saved(page);
+  assert.deepEqual(data.care, {
+    start: 'self', stage: 'done', reflection: 'Ejemplo ficticio: seguir yendo al huerto los domingos.',
+    nextAction: 'Tomar un café con la tía Carmen (ficticia)', nextWho: 'Yo', nextWhen: 'months', nextSkipped: false,
+  });
+
+  // Close-and-reopen equivalent: reload with no hash resumes the flow where it was left.
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  assert.equal(await heading(page), 'Por ahora, es suficiente');
+  assert.match(await page.locator('.care-next-summary').innerText(), /En unos meses/);
+  await page.getByRole('button', { name: 'Volver a la pregunta' }).click();
+  assert.equal(await page.getByLabel('Mis propias reflexiones').inputValue(), 'Ejemplo ficticio: seguir yendo al huerto los domingos.');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await heading(page), 'Quiero hablar de mis deseos');
+
+  // Nothing leaves the browser: only the one local key holds the next step.
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  assert.deepEqual(keys, ['endly.v1']);
+
+  // Summary keeps the three note kinds apart and carries the next step.
+  await page.getByRole('link', { name: 'Summary' }).first().click();
+  const md = await page.locator('#summary-markdown').inputValue();
+  assert.match(md, /## Hablar de los cuidados[\s\S]*Punto de partida: Quiero hablar de mis deseos\.[\s\S]*\*\*Qué\*\*\n\n> Tomar un café/);
+});
+
+await test('cuidados: "Quiero iniciar una conversación con alguien", skip the next step', async (page) => {
+  await page.goto(BASE + '#cuidados', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Quiero iniciar una conversación con alguien/ }).click();
+  assert.equal(await heading(page), 'Quiero iniciar una conversación con alguien');
+  assert.match(await page.locator('.starter-text').innerText(), new RegExp(OPEN_OTHER));
+  assert.match(await page.locator('.question').innerText(), /^¿Qué te gustaría entender mejor/);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Omitir este paso' }).click();
+  assert.equal(await heading(page), 'Por ahora, es suficiente');
+  await page.getByText('Sin siguiente paso por ahora, y está bien.').waitFor();
+  assert.equal(await page.locator('.care-next-summary').count(), 0);
+  let data = await saved(page);
+  assert.equal(data.care.nextSkipped, true);
+  assert.equal(data.care.nextAction, '');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Sin siguiente paso por ahora, y está bien.').waitFor();
+  const text = (await page.locator('main').innerText()).toLowerCase();
+  for (const bad of ['streak', 'racha', 'cuenta atrás', 'días restantes', 'date prisa']) assert.ok(!text.includes(bad), bad);
+
+  // Changing the starting point keeps the notes; starting over clears only this flow.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('endly.v1'));
+    s.wishes.mattersMost = 'Sample: keep me';
+    localStorage.setItem('endly.v1', JSON.stringify(s));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Empezar de nuevo…' }).click();
+  await page.getByRole('button', { name: 'Sí, empezar de nuevo' }).click();
+  assert.equal(await heading(page), '¿Por dónde quieres empezar?');
+  data = await saved(page);
+  assert.equal(data.care.start, null);
+  assert.equal(data.wishes.mattersMost, 'Sample: keep me');
+});
+
+await test('cuidados: large-print card has no private notes; print preview on a narrow screen', async (page) => {
+  // Works with no notes at all.
+  await page.goto(BASE + '#cuidados', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Quiero iniciar una conversación/ }).tap();
+  await page.getByRole('button', { name: 'Ver tarjeta en letra grande' }).tap();
+  assert.equal(await heading(page), 'Tarjeta para la conversación');
+  const card = page.locator('.care-card');
+  assert.match(await card.innerText(), new RegExp(OPEN_OTHER));
+  await page.getByRole('button', { name: 'Imprimir tarjeta' }).waitFor();
+  await page.getByRole('button', { name: 'Volver' }).tap();
+  assert.equal(await heading(page), 'Quiero iniciar una conversación con alguien');
+
+  // With a private note written, the card still shows only prepared text.
+  await page.getByRole('button', { name: 'Cambiar punto de partida' }).tap();
+  await page.getByRole('button', { name: /Quiero hablar de mis deseos/ }).tap();
+  await page.getByLabel('Mis propias reflexiones').fill('NOTA PRIVADA ficticia');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Ver tarjeta en letra grande' }).tap();
+  const cardText = await card.innerText();
+  assert.match(cardText, new RegExp(OPEN_SELF));
+  assert.ok(!cardText.includes('NOTA PRIVADA'), 'card must not contain notes');
+  const fontPx = await page.locator('.care-card-opening').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(fontPx >= 26, `card text is ${fontPx}px`);
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 0, `card overflows by ${overflow}px`);
+  await page.screenshot({ path: 'test-results/cuidados-card-phone.png', fullPage: true });
+
+  // Reload on the card keeps the card.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await heading(page), 'Tarjeta para la conversación');
+
+  // Print preview: only the card prints, at large size, nothing else from the page.
+  await page.emulateMedia({ media: 'print' });
+  for (const sel of ['.prototype-banner', '.site-header', '.site-footer', 'main h1', '.back-link']) {
+    assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} hidden in print`);
+  }
+  assert.ok(await card.isVisible(), 'card prints');
+  const printPx = await page.locator('.care-card-opening').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(printPx >= 30, `printed card text is ${printPx}px`);
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 0, `print preview overflows by ${overflow}px`);
+  await page.screenshot({ path: 'test-results/cuidados-card-print-preview-phone.png', fullPage: true });
+}, { ...devices['iPhone 13'] });
+
+await test('cuidados: inside the frame (as deployed), no print button, flow still works', async (page) => {
+  await page.setContent(`<iframe id="f" src="${BASE}artifact.html#cuidados" style="width:390px;height:844px"></iframe>`);
+  const frame = page.frameLocator('#f');
+  await frame.getByRole('button', { name: /Quiero hablar de mis deseos/ }).click();
+  await frame.getByRole('button', { name: 'Ver tarjeta en letra grande' }).click();
+  await frame.locator('.care-card').waitFor();
+  assert.equal(await frame.getByRole('button', { name: 'Imprimir tarjeta' }).count(), 0);
+  await frame.getByText('En esta vista no se puede imprimir').waitFor();
+});
+
+await test('cuidados: phone screenshots, larger text', async (page) => {
+  await page.goto(BASE + '#cuidados', { waitUntil: 'domcontentloaded' });
+  await page.screenshot({ path: 'test-results/cuidados-1-start-phone.png', fullPage: true });
+  await page.getByRole('button', { name: /Quiero hablar de mis deseos/ }).tap();
+  await page.getByLabel('Mis propias reflexiones').fill('Ejemplo ficticio: seguir yendo al huerto los domingos.');
+  await page.screenshot({ path: 'test-results/cuidados-2-talk-phone.png', fullPage: true });
+  await page.getByRole('button', { name: 'Continuar' }).tap();
+  await page.getByLabel('Qué', { exact: true }).fill('Tomar un café con la tía Carmen (ficticia)');
+  await page.getByLabel('Quién', { exact: true }).fill('Yo');
+  await page.getByLabel('Cuándo volver a mirarlo').selectOption('whenReady');
+  await page.screenshot({ path: 'test-results/cuidados-3-next-phone.png', fullPage: true });
+  await page.getByRole('button', { name: 'Guardar y terminar' }).tap();
+  await page.screenshot({ path: 'test-results/cuidados-4-done-phone.png', fullPage: true });
+  await page.getByRole('button', { name: 'Larger text' }).tap();
+  for (const stage of ['start', 'talk', 'next', 'done', 'card']) {
+    await page.evaluate((st) => {
+      const s = JSON.parse(localStorage.getItem('endly.v1'));
+      s.care.stage = st;
+      localStorage.setItem('endly.v1', JSON.stringify(s));
+    }, stage);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `${stage} with larger text overflows by ${overflow}px`);
+    const small = await page.locator('main button:visible').evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44).length);
+    assert.equal(small, 0, `${stage}: buttons under 44px`);
+  }
+}, { ...devices['iPhone 13'] });
+
 await test('screenshots for review', async (page) => {
   await page.goto(BASE + '#home', { waitUntil: 'domcontentloaded' });
   await page.screenshot({ path: 'test-results/home-desktop.png', fullPage: true });
