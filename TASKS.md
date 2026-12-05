@@ -33,7 +33,7 @@ Priority order. Each task has an observable acceptance check. `[x]` = done and v
       closing and reopening the page. *2026-12-05: Lea reports a general smoke check ("the key
       features I tried worked"). Which checks were run was not specified, so persistence after
       closing, larger text, and clearing one section stay unconfirmed.*
-- [x] **Spanish care-wishes flow (`#cuidados`, branch only, not deployed).** Two starting points
+- [x] **Spanish care-wishes flow (`#cuidados`).** Merged (PR #1, `ecb3b1f`) and deployed as Artifact version 4 on 2026-12-05. Two starting points
       ("Quiero hablar de mis deseos" / "Quiero iniciar una conversación con alguien"), each with its
       own opening line and question; optional next step (qué / quién / cuándo volver a mirarlo) that
       can be skipped; large-print card with prepared text only, printable when not framed; state in

@@ -3,17 +3,18 @@
 _Updated after each increment. Distinguishes deployed, pushed, and local-only work._
 
 ## Current state
-- App: first release + restore + clear one part + larger text; all checks pass (`npm run check`: 16 unit, 20 browser).
-- Deployed: private claude.ai Artifact, version 3 (adds clearing parts and larger text), built from commit 563ef53:
-  https://claude.ai/artifact/WvuT22XgnbTdBBGRufTacX
-  (only Lea can open it while signed in; sharing is controlled from the page's Share menu).
-  Verified by reading the published page back. It matches `dist/artifact.html`.
-- Pushed: branch `main` on https://github.com/homielea/ENDLY (created 2026-12-04 from `af360cd`, replacing the old branch name `claude/blissful-ritchie-2adold`, which stays until the default branch is switched to `main` in GitHub settings).
-- In review (not merged, not deployed): Spanish care-wishes flow `#cuidados` on branch
-  `claude/optimistic-feynman-rp36ii` (from `main`), draft PR. `npm run check`: 22 unit, 25 browser, all pass.
-  Phone screenshots and test output: `docs/evidence/2026-12-05-cuidados/`.
-- User smoke check, 2026-12-05: Lea opened the deployed Artifact; the key features she tried worked.
-  The individual checks were not specified, so the phone checklist items stay pending.
+- App: first release + restore + clear one part + larger text + Spanish care-wishes flow (`#cuidados`).
+  `npm run check` on `main` `ecb3b1f`: 22 unit, 25 browser, all pass.
+- Deployed: private claude.ai Artifact, **version 4** (`1796491165-0f63`, published 2026-12-05), built from
+  `main` `ecb3b1f` (merge of PR #1): https://claude.ai/artifact/WvuT22XgnbTdBBGRufTacX
+  (owner-only; sharing is controlled from the page's Share menu). Verified: the published file's sha256
+  equals the server's standard document shell plus `dist/artifact.html`, byte for byte.
+- Pushed: `main` on https://github.com/homielea/ENDLY. The GitHub default branch is still the old
+  `claude/blissful-ritchie-2adold` until switched in Settings → General → Default branch.
+- User smoke check, 2026-12-05 (before version 4): Lea opened the deployed Artifact (version 3); the key
+  features she tried worked. The individual checks were not specified, so the phone checklist items stay pending.
+  The Spanish flow has not yet been tried on a real phone.
+- Evidence for the Spanish flow: `docs/evidence/2026-12-05-cuidados/`.
 - Local-only: nothing (dist/ and node_modules/ are build outputs and are gitignored).
 
 ## Repository visibility (decision on record)

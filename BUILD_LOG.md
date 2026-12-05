@@ -119,3 +119,14 @@ by printing on paper. Not deployed; the live Artifact is still version 3.
 
 **Next action**: Lea reviews the draft PR and the phone screenshots, then decides on merge and deploy.
 
+## 2026-12-05: merged and deployed (Artifact version 4)
+
+Lea asked to merge and deploy. PR #1 merged into `main` as `ecb3b1f` (merge commit). On `main`:
+`npm run check` exit 0 (22 unit, 25 browser). `dist/artifact.html` was published to the same Artifact
+(version `1796491165-0f63`, still owner-only). The published file's sha256 equals the server's
+standard document shell plus our file, byte for byte.
+
+**Not verified**: the Spanish flow on a real phone; printing on paper.
+
+**Next action**: Lea opens the Artifact on her phone and tries `#cuidados` (home → "En español").
+
