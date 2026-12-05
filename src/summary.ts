@@ -1,4 +1,4 @@
-import { PATHS, NOTE_FIELDS, WISH_FIELDS, PREP_CATEGORIES, PREP_FIELDS } from './content';
+import { PATHS, NOTE_FIELDS, WISH_FIELDS, PREP_CATEGORIES, PREP_FIELDS, CARE_FLOW, getCareStart } from './content';
 import { stepStatus, STATUS_LABEL, type State } from './store';
 
 export interface SummaryItem {
@@ -20,6 +20,9 @@ export interface SummarySection {
 
 export const SUMMARY_DISCLAIMER =
   'These are personal preparation notes from the Endly prototype. They are not a will, a care or health directive, or any other legal or medical document. A step marked as having notes does not mean anyone has agreed to anything.';
+
+export const CARE_SECTION = CARE_FLOW.title;
+export const CARE_START_PREFIX = 'Punto de partida: ';
 
 /** One shared structure feeds both the on-screen summary and the Markdown export. */
 export function buildSummary(state: State): SummarySection[] {
@@ -43,6 +46,31 @@ export function buildSummary(state: State): SummarySection[] {
       }),
     });
   }
+
+  const care = state.care;
+  const start = care.start ? getCareStart(care.start) : null;
+  const when = CARE_FLOW.revisit.find((o) => o.key === care.nextWhen);
+  const nextItems = [
+    { label: CARE_FLOW.next.actionLabel, text: care.nextAction },
+    { label: CARE_FLOW.next.whoLabel, text: care.nextWho },
+    { label: CARE_FLOW.next.whenLabel, text: when ? when.label : '' },
+  ].filter((i) => i.text.trim() !== '');
+  sections.push({
+    heading: CARE_SECTION,
+    note: 'Notas en español. Anotar un paso no significa que la familia esté de acuerdo.',
+    blocks: [
+      {
+        heading: 'Conversación',
+        meta: start ? `${CARE_START_PREFIX}${start.choice}. Pregunta: ${start.question}` : 'Todavía sin empezar.',
+        items: care.reflection.trim() !== '' ? [{ label: CARE_FLOW.reflectionLabel, text: care.reflection }] : [],
+      },
+      {
+        heading: CARE_FLOW.next.heading,
+        meta: care.nextSkipped && nextItems.length === 0 ? 'Omitido por ahora.' : undefined,
+        items: nextItems,
+      },
+    ],
+  });
 
   sections.push({
     heading: 'My wishes',

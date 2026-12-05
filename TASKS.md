@@ -30,7 +30,15 @@ Priority order. Each task has an observable acceptance check. `[x]` = done and v
 
 ## P1: next
 - [ ] Verify the deployed Artifact on a real phone (Lea), including that notes persist after
-      closing and reopening the page.
+      closing and reopening the page. *2026-12-05: Lea reports a general smoke check ("the key
+      features I tried worked"). Which checks were run was not specified, so persistence after
+      closing, larger text, and clearing one section stay unconfirmed.*
+- [x] **Spanish care-wishes flow (`#cuidados`, branch only, not deployed).** Two starting points
+      ("Quiero hablar de mis deseos" / "Quiero iniciar una conversación con alguien"), each with its
+      own opening line and question; optional next step (qué / quién / cuándo volver a mirarlo) that
+      can be skipped; large-print card with prepared text only, printable when not framed; state in
+      `endly.v1` only; in summary and restore. *(unit + e2e: both entry points, skip, reload, card on
+      a phone, print preview on a phone, framed)*
 - [x] **Clear one part at a time.** "Start this path over…" per path, "Clear all my wishes…",
       and "Clear “<section>”…" per preparation category. Each confirms in the page, has Cancel, and
       leaves everything else untouched. *(unit + e2e)*

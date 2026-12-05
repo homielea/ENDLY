@@ -87,3 +87,35 @@ frame). All pass on the first run.
 **Tests**: 16 unit, 20 browser. All pass.
 
 **Next action**: Lea tries the app on a phone (larger text, clearing, restore between two browsers).
+
+## 2026-12-05: Spanish care-wishes flow (branch `claude/optimistic-feynman-rp36ii`, from `main`)
+
+**Acceptance checks**
+- `#cuidados` offers exactly two starting points. Each opens with its own opening line ("Una forma de
+  empezar") and one question.
+- At the end, an optional next step: what (Qué), who (Quién), when to look at it again (a gentle choice,
+  no dates or deadlines). "Omitir este paso" skips it and records it as skipped, not as a plan.
+- A large-print card shows only prepared text (opening line, question, three reminders), never notes,
+  and works with no notes written. When not framed, "Imprimir tarjeta" prints only the card.
+- Everything is stored in `endly.v1` and survives a reload. The flow is in the summary/export and in
+  restore. "Empezar de nuevo…" clears this flow only. "Delete all" covers it.
+- No sideways scroll and no button under 44px on a phone at larger text, at every stage.
+
+**Built**
+- `src/content.ts`: `CARE_FLOW` (all Spanish text, fictional examples only).
+- `src/store.ts`: `state.care` with defensive `normalize()`, `resetCare`, `careHasNextStep`.
+- `src/summary.ts` / `src/restore.ts`: "Hablar de los cuidados" section, round-trips.
+- `src/main.ts`: `renderCare()` (start → talk → next → done, plus card), home link card ("En español"),
+  `lang="es"` on the view. `src/styles.css`: choice buttons, card, print rules for the card.
+
+**Tests**: 22 unit (6 new), 25 browser (5 new). All pass with `npm run check`. Two of the new unit
+tests failed on their first run because of mistakes in the tests (a wrong wish key, and a regex
+expecting the question to start with "¿"). The tests were fixed; the app code was not changed.
+Evidence: `docs/evidence/2026-12-05-cuidados/`.
+
+**Known gaps**: the shared save-status line ("Saved on this device…") and the nav stay in English
+inside the Spanish view. Print was checked by emulating print media on an iPhone 13 viewport, not
+by printing on paper. Not deployed; the live Artifact is still version 3.
+
+**Next action**: Lea reviews the draft PR and the phone screenshots, then decides on merge and deploy.
+

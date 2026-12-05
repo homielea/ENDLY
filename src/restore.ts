@@ -1,4 +1,5 @@
-import { PATHS, NOTE_FIELDS, WISH_FIELDS, PREP_CATEGORIES, PREP_FIELDS } from './content';
+import { PATHS, NOTE_FIELDS, WISH_FIELDS, PREP_CATEGORIES, PREP_FIELDS, CARE_FLOW } from './content';
+import { CARE_SECTION, CARE_START_PREFIX } from './summary';
 import { emptyState, type State } from './store';
 
 /** Largest summary we will try to read (about 1 MB of text). */
@@ -16,11 +17,14 @@ type Target =
   | { kind: 'path'; pathIndex: number; stepIndex: number }
   | { kind: 'wishes' }
   | { kind: 'prep'; key: string }
+  | { kind: 'care-talk' }
+  | { kind: 'care-next' }
   | null;
 
 /**
  * Read a summary produced by `toMarkdown()` back into notes. Only the written
- * content is restored (notes, skipped steps, wishes, preparation notes); the
+ * content is restored (notes, skipped steps, wishes, preparation notes, and the
+ * care flow's starting point, reflection and next step); the
  * place in each path starts fresh. Unknown headings and labels are ignored.
  */
 export function parseSummary(markdown: string): RestoreResult {
@@ -36,7 +40,7 @@ export function parseSummary(markdown: string): RestoreResult {
   }
 
   const state = emptyState();
-  let section = -1; // index into PATHS, or 100 = wishes, 200 = preparation, -1 = unknown
+  let section = -1; // index into PATHS, or 100 = wishes, 200 = preparation, 300 = care flow, -1 = unknown
   let target: Target = null;
   let found = 0;
 
@@ -47,7 +51,7 @@ export function parseSummary(markdown: string): RestoreResult {
     if (h2) {
       const title = h2[1].trim();
       const p = PATHS.findIndex((x) => x.title === title);
-      section = p >= 0 ? p : title === 'My wishes' ? 100 : title === 'Preparation notes' ? 200 : -1;
+      section = p >= 0 ? p : title === 'My wishes' ? 100 : title === 'Preparation notes' ? 200 : title === CARE_SECTION ? 300 : -1;
       target = null;
       continue;
     }
@@ -67,6 +71,9 @@ export function parseSummary(markdown: string): RestoreResult {
       } else if (section === 200) {
         const cat = PREP_CATEGORIES.find((c) => c.label === title);
         if (cat) target = { kind: 'prep', key: cat.key };
+      } else if (section === 300) {
+        if (title === 'Conversación') target = { kind: 'care-talk' };
+        else if (title === CARE_FLOW.next.heading) target = { kind: 'care-next' };
       }
       continue;
     }
@@ -76,6 +83,15 @@ export function parseSummary(markdown: string): RestoreResult {
     if (target.kind === 'path' && line.startsWith('Skipped for now.')) {
       const path = PATHS[target.pathIndex];
       state.paths[path.id].steps[path.steps[target.stepIndex].id].skipped = true;
+      continue;
+    }
+
+    if (target.kind === 'care-talk' && line.startsWith(CARE_START_PREFIX)) {
+      const start = CARE_FLOW.starts.find((s) => line.startsWith(`${CARE_START_PREFIX}${s.choice}.`));
+      if (start) {
+        state.care.start = start.id;
+        state.care.stage = 'talk';
+      }
       continue;
     }
 
@@ -108,6 +124,20 @@ export function parseSummary(markdown: string): RestoreResult {
       const field = WISH_FIELDS.find((f) => f.label === name);
       if (!field) continue;
       state.wishes[field.key] = text;
+      found++;
+    } else if (target.kind === 'care-talk') {
+      if (name !== CARE_FLOW.reflectionLabel) continue;
+      state.care.reflection = text;
+      found++;
+    } else if (target.kind === 'care-next') {
+      const care = state.care;
+      if (name === CARE_FLOW.next.actionLabel) care.nextAction = text;
+      else if (name === CARE_FLOW.next.whoLabel) care.nextWho = text;
+      else if (name === CARE_FLOW.next.whenLabel) {
+        const option = CARE_FLOW.revisit.find((o) => o.label === text);
+        if (!option) continue;
+        care.nextWhen = option.key;
+      } else continue;
       found++;
     } else {
       const field = PREP_FIELDS.find((f) => f.label === name);

@@ -9,6 +9,9 @@ import {
   type WishKey,
   type PrepKey,
   type PrepField,
+  type CareStart,
+  type RevisitKey,
+  CARE_FLOW,
 } from './content';
 
 /** Everything Endly saves lives under this single localStorage key. */
@@ -16,7 +19,7 @@ export const STORAGE_KEY = 'endly.v1';
 /** If saved data can't be read, the raw text is kept here instead of being overwritten. */
 export const BACKUP_KEY = 'endly.v1.unreadable';
 
-export type View = 'home' | 'path' | 'wishes' | 'preparation' | 'summary' | 'data';
+export type View = 'home' | 'path' | 'care' | 'wishes' | 'preparation' | 'summary' | 'data';
 
 export interface Route {
   view: View;
@@ -33,10 +36,26 @@ export interface PathProgress {
   steps: Record<string, StepNotes>;
 }
 
+export type CareStage = 'start' | 'talk' | 'next' | 'done' | 'card';
+
+/** The Spanish care-wishes flow. Everything stays in this browser. */
+export interface CareProgress {
+  start: CareStart | null;
+  stage: CareStage;
+  reflection: string;
+  /** Optional next step: what, who, and when to look at it again. Never sent anywhere. */
+  nextAction: string;
+  nextWho: string;
+  nextWhen: RevisitKey | '';
+  /** The person chose to skip the next step. */
+  nextSkipped: boolean;
+}
+
 export interface State {
   version: 1;
   route: Route;
   paths: Record<PathId, PathProgress>;
+  care: CareProgress;
   wishes: Record<WishKey, string>;
   prep: Record<PrepKey, Record<PrepField, string>>;
   prefs: Prefs;
@@ -55,12 +74,18 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-const VIEWS: View[] = ['home', 'path', 'wishes', 'preparation', 'summary', 'data'];
+const VIEWS: View[] = ['home', 'path', 'care', 'wishes', 'preparation', 'summary', 'data'];
 
 export function emptyStepNotes(): StepNotes {
   const notes = { skipped: false } as StepNotes;
   for (const f of NOTE_FIELDS) notes[f.key] = '';
   return notes;
+}
+
+const CARE_STAGES: CareStage[] = ['start', 'talk', 'next', 'done', 'card'];
+
+export function emptyCare(): CareProgress {
+  return { start: null, stage: 'start', reflection: '', nextAction: '', nextWho: '', nextWhen: '', nextSkipped: false };
 }
 
 export function emptyState(): State {
@@ -78,7 +103,7 @@ export function emptyState(): State {
     for (const f of PREP_FIELDS) fields[f.key] = '';
     prep[c.key] = fields;
   }
-  return { version: 1, route: { view: 'home' }, paths, wishes, prep, prefs: { textSize: 'standard' }, updatedAt: null };
+  return { version: 1, route: { view: 'home' }, paths, care: emptyCare(), wishes, prep, prefs: { textSize: 'standard' }, updatedAt: null };
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -111,6 +136,18 @@ export function normalize(raw: unknown): State {
       for (const f of NOTE_FIELDS) target.steps[s.id][f.key] = str(notes[f.key]);
       target.steps[s.id].skipped = notes.skipped === true;
     }
+  }
+
+  const c = r.care;
+  if (c && typeof c === 'object') {
+    const care = state.care;
+    care.start = c.start === 'self' || c.start === 'other' ? c.start : null;
+    care.stage = care.start && CARE_STAGES.includes(c.stage) ? c.stage : 'start';
+    care.reflection = str(c.reflection);
+    care.nextAction = str(c.nextAction);
+    care.nextWho = str(c.nextWho);
+    care.nextWhen = CARE_FLOW.revisit.some((o) => o.key === c.nextWhen) ? c.nextWhen : '';
+    care.nextSkipped = c.nextSkipped === true;
   }
 
   for (const w of WISH_FIELDS) state.wishes[w.key] = str(r.wishes?.[w.key]);
@@ -214,4 +251,17 @@ export function clearPrepCategory(state: State, key: PrepKey): void {
 
 export function pathHasNotes(state: State, id: PathId): boolean {
   return Object.values(state.paths[id].steps).some((n) => stepHasNotes(n) || n.skipped);
+}
+
+/** Start the care flow over: clears its notes and next step only. */
+export function resetCare(state: State): void {
+  state.care = emptyCare();
+}
+
+export function careHasNotes(care: CareProgress): boolean {
+  return [care.reflection, care.nextAction, care.nextWho].some((t) => t.trim() !== '') || care.nextWhen !== '';
+}
+
+export function careHasNextStep(care: CareProgress): boolean {
+  return care.nextAction.trim() !== '' || care.nextWho.trim() !== '' || care.nextWhen !== '';
 }

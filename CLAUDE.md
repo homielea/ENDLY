@@ -34,7 +34,7 @@ The app is deployed as a private claude.ai Artifact. Inside that frame `window.p
 downloads, and `confirm()` do nothing, and hashes must be plain `#name`. So:
 - Confirmations are in-page. Print/Download buttons show only when not framed; Copy always works
   and falls back to selecting the text.
-- Hash routes: `#home #family #legacy #succession #wishes #preparation #summary #your-data`.
+- Hash routes: `#home #family #legacy #succession #cuidados #wishes #preparation #summary #your-data`.
 
 ## Commands
 ```bash

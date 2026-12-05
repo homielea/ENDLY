@@ -291,3 +291,85 @@ export type PrepField = (typeof PREP_FIELDS)[number]['key'];
 export function getPath(id: string): GuidedPath | undefined {
   return PATHS.find((p) => p.id === id);
 }
+
+// ---------------------------------------------------------------------------
+// Spanish care-wishes flow ("Hablar de los cuidados"). One flow, two starting
+// points. Prepared text only; nothing here is advice.
+// ---------------------------------------------------------------------------
+
+export type CareStart = 'self' | 'other';
+
+export interface CareStartContent {
+  id: CareStart;
+  /** What the person taps to begin. */
+  choice: string;
+  /** Short explanation under the choice. */
+  forWhom: string;
+  /** A sentence someone could actually say out loud to open the conversation. */
+  opening: string;
+  /** The one main question for this starting point. */
+  question: string;
+  /** Optional gentle prompts. */
+  consider: string[];
+}
+
+export const CARE_FLOW = {
+  title: 'Hablar de los cuidados',
+  intro:
+    'Un recorrido corto, en español, para preparar una conversación sobre cómo te gustaría que te cuidaran, o sobre cómo le gustaría a otra persona. Una pregunta cada vez. Puedes parar cuando quieras.',
+  starts: [
+    {
+      id: 'self',
+      choice: 'Quiero hablar de mis deseos',
+      forWhom: 'Para contar a tu familia lo que es importante para ti si algún día necesitas más ayuda.',
+      opening:
+        'He estado pensando en cómo me gustaría que me cuidaran si algún día lo necesito. ¿Puedo contaros lo que tengo en mente? No hace falta decidir nada hoy.',
+      question: 'Si un día necesitaras más ayuda en tu día a día, ¿qué sería lo más importante para ti?',
+      consider: [
+        'Dónde te gustaría vivir y con quién.',
+        'Qué te ayuda a sentirte tú mismo o tú misma: rutinas, aficiones, personas.',
+        'Qué te preocupa y prefieres decir en voz alta.',
+      ],
+    },
+    {
+      id: 'other',
+      choice: 'Quiero iniciar una conversación con alguien',
+      forWhom: 'Para preparar cómo abrir el tema con un padre, una madre u otra persona cercana.',
+      opening:
+        'Hay algo de lo que me gustaría hablar contigo cuando te venga bien. Es sobre cómo te gustaría que te cuidáramos si algún día lo necesitas. Si ahora no es buen momento, lo dejamos para otro día.',
+      question: '¿Qué te gustaría entender mejor sobre lo que es importante para esa persona?',
+      consider: [
+        'Un momento y un lugar tranquilos para sacar el tema.',
+        'Cómo responder si dice «ahora no»: también es una respuesta válida.',
+        'Escuchar primero, sin intentar resolverlo todo en una sola charla.',
+      ],
+    },
+  ] as CareStartContent[],
+  /** Shown on the large-print card for every starting point. */
+  cardReminders: [
+    'Podemos parar cuando queramos.',
+    'No hace falta decidir nada hoy.',
+    'Cambiar de opinión está bien.',
+  ],
+  reflectionLabel: 'Mis propias reflexiones',
+  reflectionHint: 'Solo para ti. Por ejemplo (ficticio): «Me gustaría seguir yendo al huerto los domingos».',
+  next: {
+    heading: 'Un posible siguiente paso',
+    actionLabel: 'Qué',
+    actionHint: 'Ejemplo ficticio: «Preguntar a la tía Carmen si quiere tomar un café para hablarlo».',
+    whoLabel: 'Quién',
+    whoHint: 'Ejemplo ficticio: «Yo», o «Lucía».',
+    whenLabel: 'Cuándo volver a mirarlo',
+  },
+  revisit: [
+    { key: 'weeks', label: 'En unas semanas' },
+    { key: 'months', label: 'En unos meses' },
+    { key: 'whenReady', label: 'Cuando surja el momento' },
+  ],
+} as const;
+
+export type RevisitKey = (typeof CARE_FLOW.revisit)[number]['key'];
+
+export function getCareStart(id: CareStart): CareStartContent {
+  return CARE_FLOW.starts.find((s) => s.id === id)!;
+}

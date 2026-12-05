@@ -601,7 +601,9 @@ legend {
   padding: 0 0.25rem;
 }
 
-textarea {
+textarea,
+.notes input[type='text'],
+.notes select {
   width: 100%;
   font: inherit;
   font-size: var(--step-0);
@@ -614,9 +616,18 @@ textarea {
   resize: vertical;
   min-height: 5.5rem;
 }
-textarea:hover {
+.notes input[type='text'],
+.notes select {
+  min-height: var(--tap);
+  padding: 0.5rem 0.9rem;
+}
+textarea:hover,
+.notes input[type='text']:hover,
+.notes select:hover {
   border-color: var(--sage);
 }
+.notes input[type='text']:focus-visible,
+.notes select:focus-visible,
 textarea:focus-visible {
   border-color: var(--sage-deep);
 }
@@ -885,6 +896,95 @@ textarea.mono {
   }
 }
 
+/* Spanish care-wishes flow */
+
+.care-choices {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 44rem) {
+  .care-choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.care-choice {
+  display: grid;
+  gap: 0.4rem;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--sage-wash);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  padding: 1.1rem 1.25rem;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.care-choice:hover {
+  border-color: var(--sage);
+}
+.care-choice[aria-pressed='true'] {
+  border-color: var(--sage-deep);
+}
+.care-choice-title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  color: var(--sage-deep);
+}
+.care-choice-text {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+/* Large-print card: prepared text only, readable at arm's length. */
+.care-card {
+  display: grid;
+  gap: 0.5rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  font-size: 1.5rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.care-card-label {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sage-deep);
+  margin-top: 0.75rem;
+}
+.care-card-label:first-child {
+  margin-top: 0;
+}
+.care-card-opening,
+.care-card-question {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.35;
+}
+.care-card-reminders {
+  margin-top: 1rem;
+  padding-left: 1.2em;
+}
+
+.care-next-summary {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+.care-next-summary dt {
+  font-weight: 700;
+  margin-top: 0.5rem;
+}
+.care-next-summary dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 @media print {
   .prototype-banner,
   .site-header,
@@ -910,5 +1010,20 @@ textarea.mono {
   }
   .summary-block {
     break-inside: avoid;
+  }
+  .care-card {
+    border: 3px solid #000;
+    background: #fff;
+    color: #000;
+    font-size: 20pt;
+    break-inside: avoid;
+  }
+  .care-card-label {
+    color: #000;
+    font-size: 13pt;
+  }
+  .care-card-opening,
+  .care-card-question {
+    font-size: 24pt;
   }
 }
