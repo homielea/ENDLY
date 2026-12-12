@@ -130,3 +130,13 @@ standard document shell plus our file, byte for byte.
 
 **Next action**: Lea opens the Artifact on her phone and tries `#cuidados` (home → "En español").
 
+
+## 2026-12-12: full Spanish version and language switch (branch `claude/endly-full-spanish`)
+
+- `src/i18n.ts`: all interface text in English and Spanish, `setLang()`, `detectLang()`.
+- `src/content-es.ts`: Spanish prepared content; `src/content.ts` exposes live bindings switched by
+  `setContentLang()`. English care flow added.
+- Store: `prefs.lang` (`'en' | 'es' | null`). Summary and restore localized; restore accepts both languages.
+- Header: language button (written in the target language) next to "Larger text".
+- `npm run check` exit 0: 30 unit, 29 browser (Playwright 1.63 with the preinstalled Chromium).
+- Published `dist/artifact.html` to the same Artifact URL as version 5, built from this branch.

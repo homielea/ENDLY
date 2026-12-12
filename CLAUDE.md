@@ -20,7 +20,10 @@ their wishes; families navigating business succession.
 
 ## Stack
 - Vite + vanilla TypeScript, no runtime dependencies. Dev deps: vite, vitest, typescript, jsdom.
-- `src/content.ts`  all prepared questions, wish fields, preparation categories.
+- `src/content.ts`  all prepared questions, wish fields, preparation categories (English), plus
+                   live bindings switched by language. `src/content-es.ts` holds the Spanish.
+- `src/i18n.ts`     all interface text in English and Spanish; `setLang()`, `detectLang()`.
+                   Every new string needs both languages (a unit test checks the shapes match).
 - `src/store.ts`    state shape, localStorage key `endly.v1`, defensive `normalize()`.
 - `src/summary.ts`  one summary structure feeding both the on-screen summary and Markdown export.
 - `src/main.ts`     views, routing (plain `#name` hashes), autosave, focus management.

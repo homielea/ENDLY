@@ -46,7 +46,7 @@ async function test(name, fn, contextOptions = {}) {
 }
 
 const saved = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
-const waitSaved = (page) => page.getByRole('status').filter({ hasText: 'Saved on this device' }).first().waitFor();
+const waitSaved = (page) => page.getByRole('status').filter({ hasText: /Saved on this device|Guardado en este dispositivo/ }).first().waitFor();
 const heading = (page) => page.locator('main h1').innerText();
 
 console.log('Endly e2e');
@@ -412,7 +412,7 @@ await test('artifact build works inside a frame (as deployed)', async (page) => 
   await frame.getByRole('heading', { name: 'Hard conversations, gently prepared' }).waitFor();
   await frame.getByRole('link', { name: 'My wishes' }).first().click();
   await frame.getByLabel('What matters most to me').fill('Sample: framed note');
-  await frame.getByRole('status').filter({ hasText: 'Saved on this device' }).first().waitFor();
+  await frame.getByRole('status').filter({ hasText: /Saved on this device|Guardado en este dispositivo/ }).first().waitFor();
   await page.setContent(`<iframe id="f" src="${BASE}artifact.html" style="width:420px;height:900px"></iframe>`);
   const again = page.frameLocator('#f');
   await again.getByRole('heading', { name: 'My wishes' }).waitFor();
@@ -439,7 +439,7 @@ await test('cuidados: "Quiero hablar de mis deseos", next step saved, survives r
   await page.getByRole('link', { name: /Hablar de los cuidados/ }).click();
   assert.equal(new URL(page.url()).hash, '#cuidados');
   assert.equal(await heading(page), '¿Por dónde quieres empezar?');
-  assert.equal(await page.locator('main .view').getAttribute('lang'), 'es');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'es');
   await page.getByRole('button', { name: /Quiero hablar de mis deseos/ }).click();
   assert.equal(await heading(page), 'Quiero hablar de mis deseos');
   assert.match(await page.locator('.starter-text').innerText(), new RegExp(OPEN_SELF));
@@ -477,10 +477,10 @@ await test('cuidados: "Quiero hablar de mis deseos", next step saved, survives r
   assert.deepEqual(keys, ['endly.v1']);
 
   // Summary keeps the three note kinds apart and carries the next step.
-  await page.getByRole('link', { name: 'Summary' }).first().click();
+  await page.getByRole('link', { name: 'Resumen', exact: true }).first().click();
   const md = await page.locator('#summary-markdown').inputValue();
   assert.match(md, /## Hablar de los cuidados[\s\S]*Punto de partida: Quiero hablar de mis deseos\.[\s\S]*\*\*Qué\*\*\n\n> Tomar un café/);
-});
+}, { locale: 'es-ES' });
 
 await test('cuidados: "Quiero iniciar una conversación con alguien", skip the next step', async (page) => {
   await page.goto(BASE + '#cuidados', { waitUntil: 'domcontentloaded' });
@@ -514,7 +514,7 @@ await test('cuidados: "Quiero iniciar una conversación con alguien", skip the n
   data = await saved(page);
   assert.equal(data.care.start, null);
   assert.equal(data.wishes.mattersMost, 'Sample: keep me');
-});
+}, { locale: 'es-ES' });
 
 await test('cuidados: large-print card has no private notes; print preview on a narrow screen', async (page) => {
   // Works with no notes at all.
@@ -525,7 +525,7 @@ await test('cuidados: large-print card has no private notes; print preview on a 
   const card = page.locator('.care-card');
   assert.match(await card.innerText(), new RegExp(OPEN_OTHER));
   await page.getByRole('button', { name: 'Imprimir tarjeta' }).waitFor();
-  await page.getByRole('button', { name: 'Volver' }).tap();
+  await page.getByRole('button', { name: 'Atrás' }).tap();
   assert.equal(await heading(page), 'Quiero iniciar una conversación con alguien');
 
   // With a private note written, the card still shows only prepared text.
@@ -558,7 +558,7 @@ await test('cuidados: large-print card has no private notes; print preview on a 
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 0, `print preview overflows by ${overflow}px`);
   await page.screenshot({ path: 'test-results/cuidados-card-print-preview-phone.png', fullPage: true });
-}, { ...devices['iPhone 13'] });
+}, { ...devices['iPhone 13'], locale: 'es-ES' });
 
 await test('cuidados: inside the frame (as deployed), no print button, flow still works', async (page) => {
   await page.setContent(`<iframe id="f" src="${BASE}artifact.html#cuidados" style="width:390px;height:844px"></iframe>`);
@@ -568,7 +568,7 @@ await test('cuidados: inside the frame (as deployed), no print button, flow stil
   await frame.locator('.care-card').waitFor();
   assert.equal(await frame.getByRole('button', { name: 'Imprimir tarjeta' }).count(), 0);
   await frame.getByText('En esta vista no se puede imprimir').waitFor();
-});
+}, { locale: 'es-ES' });
 
 await test('cuidados: phone screenshots, larger text', async (page) => {
   await page.goto(BASE + '#cuidados', { waitUntil: 'domcontentloaded' });
@@ -583,7 +583,7 @@ await test('cuidados: phone screenshots, larger text', async (page) => {
   await page.screenshot({ path: 'test-results/cuidados-3-next-phone.png', fullPage: true });
   await page.getByRole('button', { name: 'Guardar y terminar' }).tap();
   await page.screenshot({ path: 'test-results/cuidados-4-done-phone.png', fullPage: true });
-  await page.getByRole('button', { name: 'Larger text' }).tap();
+  await page.getByRole('button', { name: 'Letra grande', exact: true }).tap();
   for (const stage of ['start', 'talk', 'next', 'done', 'card']) {
     await page.evaluate((st) => {
       const s = JSON.parse(localStorage.getItem('endly.v1'));
@@ -596,6 +596,111 @@ await test('cuidados: phone screenshots, larger text', async (page) => {
     const small = await page.locator('main button:visible').evaluateAll((els) =>
       els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44).length);
     assert.equal(small, 0, `${stage}: buttons under 44px`);
+  }
+}, { ...devices['iPhone 13'], locale: 'es-ES' });
+
+// --- Language switch and full Spanish version ----------------------------------------------
+
+// English interface text that must never show up on a Spanish page.
+const ENGLISH_LEFTOVERS = [
+  'Your notes', 'Next step', 'Skip for now', 'Not started', 'Larger text', 'Choose a path', 'Saved on this device',
+  'Preparation', 'My wishes', 'Summary', 'Your data', 'Prototype', 'Delete', 'Restore', 'Begin', 'Resume', 'Step ',
+  'Question', 'Cancel', 'Where it is kept', 'Who knows', 'Copy summary', 'Nothing written', 'Home',
+];
+
+await test('language: switch to Spanish and back; notes and place are kept; choice survives reload', async (page) => {
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+  await page.getByRole('button', { name: `Begin Family conversations` }).click();
+  await page.getByLabel('My own reflections').fill('Sample: same note in both languages');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Ver Endly en español' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'es');
+  assert.equal(await heading(page), 'Preparar la conversación');
+  assert.equal(await page.getByLabel('Mis propias reflexiones').inputValue(), 'Sample: same note in both languages');
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('lang-toggle')), true, 'focus stays on the switch');
+  assert.equal((await saved(page)).prefs.lang, 'es');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await heading(page), 'Preparar la conversación');
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+  assert.equal(await heading(page), 'Conversaciones difíciles, preparadas con cuidado');
+  assert.match(await page.locator('[data-path="family"]').innerText(), /Estabas en el paso 1: Preparar la conversación/);
+  await page.getByRole('button', { name: 'View Endly in English' }).click();
+  assert.equal(await heading(page), 'Hard conversations, gently prepared');
+  assert.equal((await saved(page)).paths.family.steps.prepare.reflection, 'Sample: same note in both languages');
+});
+
+await test('language: a Spanish browser opens in Spanish; every page is fully Spanish', async (page) => {
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'es');
+  assert.equal(await heading(page), 'Conversaciones difíciles, preparadas con cuidado');
+  // Walk a whole path in Spanish.
+  await page.getByRole('button', { name: 'Empezar Relevo en la empresa familiar' }).click();
+  assert.equal(await page.locator('.step-count').innerText(), 'Paso 1 de 4');
+  await page.getByLabel('Mis propias reflexiones').fill('Ejemplo: empezar por la contabilidad');
+  await page.getByLabel('Lo que acordamos juntos').fill('Ejemplo: vernos cada mes');
+  await page.getByLabel('Pendiente, para retomar').fill('Ejemplo: ¿quién firma?');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Siguiente paso' }).click();
+  await page.getByRole('button', { name: 'Saltar por ahora' }).click();
+  assert.match(await page.locator('.stepper-btn').nth(1).innerText(), /Omitido por ahora/);
+  assert.match(await page.locator('.stepper-btn').nth(0).innerText(), /Con notas/);
+  await page.getByRole('button', { name: 'Hacer una pausa y volver más tarde' }).click();
+  await page.getByText('En pausa. Tus notas están guardadas').waitFor();
+  // Wishes and preparation.
+  await page.getByRole('link', { name: 'Mis deseos', exact: true }).first().click();
+  await page.getByLabel('Personas que quiero que participen').fill('Ejemplo: Sam');
+  await page.getByRole('link', { name: 'Preparación', exact: true }).click();
+  await page.getByLabel('Dónde se guarda').first().fill('Ejemplo: carpeta azul');
+  await waitSaved(page);
+  // Every page, checked for leftover English.
+  for (const hash of ['home', 'family', 'legacy', 'succession', 'cuidados', 'wishes', 'preparation', 'summary', 'your-data']) {
+    await page.goto(BASE + '#' + hash, { waitUntil: 'domcontentloaded' });
+    await page.locator('main h1').first().waitFor();
+    const text = await page.locator('body').innerText();
+    for (const en of ENGLISH_LEFTOVERS) {
+      assert.ok(!new RegExp(`\\b${en.trim()}\\b`).test(text), `#${hash} still shows “${en.trim()}”`);
+    }
+    assert.ok((await page.title()).endsWith('Endly'));
+  }
+  // The Spanish summary restores after deleting everything.
+  await page.goto(BASE + '#summary', { waitUntil: 'domcontentloaded' });
+  const md = await page.locator('#summary-markdown').inputValue();
+  assert.match(md, /^# Resumen de Endly/);
+  assert.match(md, /### Paso 2: Distinguir familia, dirección y propiedad\n\nOmitido por ahora\./);
+  await page.getByRole('link', { name: 'Tus datos', exact: true }).first().click();
+  await page.getByRole('button', { name: /Borrar todas las notas de Endly/ }).click();
+  await page.getByRole('button', { name: 'Sí, borrarlo todo' }).click();
+  await page.getByText('Se han borrado todas las notas de Endly de este navegador.').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'es', 'deleting notes keeps the language on screen');
+  await page.getByLabel('O pega el texto del resumen').fill(md);
+  await page.getByRole('button', { name: 'Revisar este resumen' }).click();
+  await page.getByRole('heading', { name: 'Se han encontrado 5 notas en este resumen' }).waitFor();
+  await page.getByRole('button', { name: 'Recuperar estas notas' }).click();
+  await page.getByText('Se han recuperado 5 notas.').waitFor();
+  assert.equal((await saved(page)).paths.succession.steps.roles.skipped, true);
+}, { locale: 'es-ES' });
+
+await test('language: the care conversation is in English for English readers', async (page) => {
+  await page.getByRole('link', { name: /Talking about care/ }).click();
+  assert.equal(await heading(page), 'Where would you like to start?');
+  await page.getByRole('button', { name: /I want to start a conversation with someone/ }).click();
+  assert.match(await page.locator('.starter-text').innerText(), /There’s something I’d like to talk with you about/);
+  await page.getByRole('button', { name: 'View large-print card' }).click();
+  assert.match(await page.locator('.care-card-opening').innerText(), /^“There’s something/);
+});
+
+await test('language: phone header fits in both languages, with larger text', async (page) => {
+  for (const sw of [null, 'Ver Endly en español']) {
+    if (sw) await page.getByRole('button', { name: sw }).tap();
+    for (const large of [false, true]) {
+      if (large) await page.locator('.text-toggle:not(.lang-toggle)').tap();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 0, `header overflows by ${overflow}px`);
+      const small = await page.locator('header button:visible').evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44).length);
+      assert.equal(small, 0, 'header buttons under 44px');
+      if (large) await page.locator('.text-toggle:not(.lang-toggle)').tap();
+    }
+    await page.screenshot({ path: `test-results/lang-home-${sw ? 'es' : 'en'}-phone.png`, fullPage: false });
   }
 }, { ...devices['iPhone 13'] });
 

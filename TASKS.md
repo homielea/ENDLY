@@ -29,6 +29,15 @@ Priority order. Each task has an observable acceptance check. `[x]` = done and v
       (brief originally asked for private). See HANDOFF.md.
 
 ## P1: next
+- [x] **Whole app in Spanish, with a language switch.** Every page, prepared question, field,
+      button, message, page title, summary export and restore exists in English and Spanish (Spain,
+      informal "tú"). Header button switches language; the choice is saved in `prefs.lang`; first visit
+      follows the browser (Spanish if it prefers Spanish). Notes are shared across languages (same ids
+      and keys). Restore reads summaries in either language and summaries from earlier versions. The
+      care flow (`#cuidados`) now also exists in English ("Talking about care"). *(unit: parity of
+      keys, no untranslated text, Spanish export, cross-language restore; e2e: switch and back,
+      Spanish browser opens in Spanish, every page checked for leftover English, phone header.)*
+      Not yet: a native-speaker read-through of the Spanish wording.
 - [ ] Verify the deployed Artifact on a real phone (Lea), including that notes persist after
       closing and reopening the page. *2026-12-05: Lea reports a general smoke check ("the key
       features I tried worked"). Which checks were run was not specified, so persistence after

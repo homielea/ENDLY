@@ -1,6 +1,9 @@
 // All guided content in Endly is prepared in advance. Nothing here is generated
 // live, and nothing here is legal, medical, or financial advice.
 
+import type { Lang } from './i18n';
+import { PATHS_ES, NOTE_FIELDS_ES, WISH_FIELDS_ES, PREP_CATEGORIES_ES, PREP_FIELDS_ES } from './content-es';
+
 export type PathId = 'family' | 'legacy' | 'succession';
 
 export interface Step {
@@ -24,7 +27,7 @@ export interface GuidedPath {
   steps: Step[];
 }
 
-export const PATHS: GuidedPath[] = [
+const PATHS_EN: GuidedPath[] = [
   {
     id: 'family',
     title: 'Family conversations',
@@ -204,7 +207,7 @@ export const PATHS: GuidedPath[] = [
   },
 ];
 
-export const NOTE_FIELDS = [
+const NOTE_FIELDS_EN = [
   {
     key: 'reflection',
     label: 'My own reflections',
@@ -222,9 +225,9 @@ export const NOTE_FIELDS = [
   },
 ] as const;
 
-export type NoteKey = (typeof NOTE_FIELDS)[number]['key'];
+export type NoteKey = (typeof NOTE_FIELDS_EN)[number]['key'];
 
-export const WISH_FIELDS = [
+const WISH_FIELDS_EN = [
   {
     key: 'mattersMost',
     label: 'What matters most to me',
@@ -252,9 +255,9 @@ export const WISH_FIELDS = [
   },
 ] as const;
 
-export type WishKey = (typeof WISH_FIELDS)[number]['key'];
+export type WishKey = (typeof WISH_FIELDS_EN)[number]['key'];
 
-export const PREP_CATEGORIES = [
+const PREP_CATEGORIES_EN = [
   { key: 'will', label: 'Will', hint: 'Where a will is kept, and who has a copy.' },
   {
     key: 'careDirective',
@@ -278,23 +281,19 @@ export const PREP_CATEGORIES = [
   },
 ] as const;
 
-export type PrepKey = (typeof PREP_CATEGORIES)[number]['key'];
+export type PrepKey = (typeof PREP_CATEGORIES_EN)[number]['key'];
 
-export const PREP_FIELDS = [
+const PREP_FIELDS_EN = [
   { key: 'location', label: 'Where it is kept' },
   { key: 'contact', label: 'Who knows about it or can help' },
   { key: 'notes', label: 'Other notes' },
 ] as const;
 
-export type PrepField = (typeof PREP_FIELDS)[number]['key'];
-
-export function getPath(id: string): GuidedPath | undefined {
-  return PATHS.find((p) => p.id === id);
-}
+export type PrepField = (typeof PREP_FIELDS_EN)[number]['key'];
 
 // ---------------------------------------------------------------------------
-// Spanish care-wishes flow ("Hablar de los cuidados"). One flow, two starting
-// points. Prepared text only; nothing here is advice.
+// Care-wishes flow ("Talking about care" / "Hablar de los cuidados"). One flow,
+// two starting points. Prepared text only; nothing here is advice.
 // ---------------------------------------------------------------------------
 
 export type CareStart = 'self' | 'other';
@@ -313,7 +312,75 @@ export interface CareStartContent {
   consider: string[];
 }
 
-export const CARE_FLOW = {
+export type RevisitKey = 'weeks' | 'months' | 'whenReady';
+
+export interface CareFlow {
+  title: string;
+  intro: string;
+  starts: CareStartContent[];
+  /** Shown on the large-print card for every starting point. */
+  cardReminders: string[];
+  reflectionLabel: string;
+  reflectionHint: string;
+  next: { heading: string; actionLabel: string; actionHint: string; whoLabel: string; whoHint: string; whenLabel: string };
+  revisit: { key: RevisitKey; label: string }[];
+}
+
+const CARE_FLOW_EN: CareFlow = {
+  title: 'Talking about care',
+  intro:
+    'A short path to prepare a conversation about how you would like to be cared for, or how someone else would. One question at a time. You can stop whenever you like.',
+  starts: [
+    {
+      id: 'self',
+      choice: 'I want to talk about my wishes',
+      forWhom: 'To tell your family what matters to you if you ever need more help.',
+      opening:
+        'I’ve been thinking about how I’d like to be cared for if I ever need it. Can I tell you what I have in mind? We don’t need to decide anything today.',
+      question: 'If one day you needed more help in daily life, what would matter most to you?',
+      consider: [
+        'Where you would like to live, and with whom.',
+        'What helps you feel like yourself: routines, hobbies, people.',
+        'What worries you, and what you would rather say out loud.',
+      ],
+    },
+    {
+      id: 'other',
+      choice: 'I want to start a conversation with someone',
+      forWhom: 'To prepare how to raise the subject with a parent or someone close to you.',
+      opening:
+        'There’s something I’d like to talk with you about when it suits you. It’s about how you’d like to be cared for if you ever need it. If now isn’t a good time, we can leave it for another day.',
+      question: 'What would you like to understand better about what matters to them?',
+      consider: [
+        'A calm time and place to bring it up.',
+        'How to respond if they say “not now”: that is a valid answer too.',
+        'Listening first, without trying to solve everything in one talk.',
+      ],
+    },
+  ],
+  cardReminders: [
+    'We can stop whenever we like.',
+    'We don’t need to decide anything today.',
+    'Changing your mind is fine.',
+  ],
+  reflectionLabel: 'My own reflections',
+  reflectionHint: 'Just for you. For example (made up): “I’d like to keep going to the allotment on Sundays.”',
+  next: {
+    heading: 'A possible next step',
+    actionLabel: 'What',
+    actionHint: 'Made-up example: “Ask Aunt Carmen if she’d like to meet for a coffee to talk about it.”',
+    whoLabel: 'Who',
+    whoHint: 'Made-up example: “Me”, or “Lucía”.',
+    whenLabel: 'When to look at it again',
+  },
+  revisit: [
+    { key: 'weeks', label: 'In a few weeks' },
+    { key: 'months', label: 'In a few months' },
+    { key: 'whenReady', label: 'When the moment comes' },
+  ],
+};
+
+const CARE_FLOW_ES: CareFlow = {
   title: 'Hablar de los cuidados',
   intro:
     'Un recorrido corto, en español, para preparar una conversación sobre cómo te gustaría que te cuidaran, o sobre cómo le gustaría a otra persona. Una pregunta cada vez. Puedes parar cuando quieras.',
@@ -344,7 +411,7 @@ export const CARE_FLOW = {
         'Escuchar primero, sin intentar resolverlo todo en una sola charla.',
       ],
     },
-  ] as CareStartContent[],
+  ],
   /** Shown on the large-print card for every starting point. */
   cardReminders: [
     'Podemos parar cuando queramos.',
@@ -366,9 +433,69 @@ export const CARE_FLOW = {
     { key: 'months', label: 'En unos meses' },
     { key: 'whenReady', label: 'Cuando surja el momento' },
   ],
-} as const;
+};
 
-export type RevisitKey = (typeof CARE_FLOW.revisit)[number]['key'];
+
+// ---------------------------------------------------------------------------
+// Language. The exports below are live bindings: after setContentLang() every
+// module that imported them sees the content in the new language. Ids and keys
+// are identical in both languages, so saved notes never depend on the language.
+// ---------------------------------------------------------------------------
+
+export interface Field<K extends string> {
+  key: K;
+  label: string;
+  hint: string;
+}
+
+export interface Content {
+  paths: GuidedPath[];
+  noteFields: readonly Field<NoteKey>[];
+  wishFields: readonly Field<WishKey>[];
+  prepCategories: readonly Field<PrepKey>[];
+  prepFields: readonly { key: PrepField; label: string }[];
+  care: CareFlow;
+}
+
+export const CONTENT: Record<Lang, Content> = {
+  en: {
+    paths: PATHS_EN,
+    noteFields: NOTE_FIELDS_EN,
+    wishFields: WISH_FIELDS_EN,
+    prepCategories: PREP_CATEGORIES_EN,
+    prepFields: PREP_FIELDS_EN,
+    care: CARE_FLOW_EN,
+  },
+  es: {
+    paths: PATHS_ES,
+    noteFields: NOTE_FIELDS_ES,
+    wishFields: WISH_FIELDS_ES,
+    prepCategories: PREP_CATEGORIES_ES,
+    prepFields: PREP_FIELDS_ES,
+    care: CARE_FLOW_ES,
+  },
+};
+
+export let PATHS: GuidedPath[] = PATHS_EN;
+export let NOTE_FIELDS: readonly Field<NoteKey>[] = NOTE_FIELDS_EN;
+export let WISH_FIELDS: readonly Field<WishKey>[] = WISH_FIELDS_EN;
+export let PREP_CATEGORIES: readonly Field<PrepKey>[] = PREP_CATEGORIES_EN;
+export let PREP_FIELDS: readonly { key: PrepField; label: string }[] = PREP_FIELDS_EN;
+export let CARE_FLOW: CareFlow = CARE_FLOW_EN;
+
+export function setContentLang(lang: Lang): void {
+  const c = CONTENT[lang];
+  PATHS = c.paths;
+  NOTE_FIELDS = c.noteFields;
+  WISH_FIELDS = c.wishFields;
+  PREP_CATEGORIES = c.prepCategories;
+  PREP_FIELDS = c.prepFields;
+  CARE_FLOW = c.care;
+}
+
+export function getPath(id: string): GuidedPath | undefined {
+  return PATHS.find((p) => p.id === id);
+}
 
 export function getCareStart(id: CareStart): CareStartContent {
   return CARE_FLOW.starts.find((s) => s.id === id)!;

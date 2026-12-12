@@ -2,7 +2,13 @@
 
 _Updated after each increment. Distinguishes deployed, pushed, and local-only work._
 
-## Current state
+## Current state (2026-12-12)
+- **Full Spanish version + language switch** on branch `claude/endly-full-spanish` (PR open, not merged).
+  `npm run check`: 30 unit, 29 browser, all pass. Deployed to the same Artifact as version 5 from that
+  branch, so `main` is behind the live app until the PR is merged.
+- Open: a native Spanish speaker should read the Spanish wording once.
+
+## Earlier state
 - App: first release + restore + clear one part + larger text + Spanish care-wishes flow (`#cuidados`).
   `npm run check` on `main` `ecb3b1f`: 22 unit, 25 browser, all pass.
 - Deployed: private claude.ai Artifact, **version 4** (`1796491165-0f63`, published 2026-12-05), built from
