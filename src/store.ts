@@ -13,6 +13,7 @@ import {
   type RevisitKey,
   CARE_FLOW,
 } from './content';
+import { T, LANGS, type Lang } from './i18n';
 
 /** Everything Endly saves lives under this single localStorage key. */
 export const STORAGE_KEY = 'endly.v1';
@@ -66,6 +67,8 @@ export type TextSize = 'standard' | 'large';
 
 export interface Prefs {
   textSize: TextSize;
+  /** null until the person picks a language; then the browser's preference is used. */
+  lang: Lang | null;
 }
 
 export interface StorageLike {
@@ -103,7 +106,7 @@ export function emptyState(): State {
     for (const f of PREP_FIELDS) fields[f.key] = '';
     prep[c.key] = fields;
   }
-  return { version: 1, route: { view: 'home' }, paths, care: emptyCare(), wishes, prep, prefs: { textSize: 'standard' }, updatedAt: null };
+  return { version: 1, route: { view: 'home' }, paths, care: emptyCare(), wishes, prep, prefs: { textSize: 'standard', lang: null }, updatedAt: null };
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -155,6 +158,7 @@ export function normalize(raw: unknown): State {
     for (const f of PREP_FIELDS) state.prep[c.key][f.key] = str(r.prep?.[c.key]?.[f.key]);
   }
   state.prefs.textSize = r.prefs?.textSize === 'large' ? 'large' : 'standard';
+  state.prefs.lang = LANGS.includes(r.prefs?.lang) ? r.prefs.lang : null;
   state.updatedAt = typeof r.updatedAt === 'string' ? r.updatedAt : null;
   return state;
 }
@@ -230,11 +234,10 @@ export function stepStatus(notes: StepNotes): StepStatus {
   return 'empty';
 }
 
-export const STATUS_LABEL: Record<StepStatus, string> = {
-  notes: 'Has notes',
-  skipped: 'Skipped for now',
-  empty: 'Not started',
-};
+/** Status of a step, in the current language. */
+export function statusLabel(status: StepStatus): string {
+  return T.status[status];
+}
 
 /** Remove every note in one path and start it again from step 1. */
 export function resetPath(state: State, id: PathId): void {

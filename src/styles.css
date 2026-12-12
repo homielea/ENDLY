@@ -781,6 +781,29 @@ textarea.mono {
   border-color: var(--sage-deep);
   color: var(--on-sage);
 }
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 40rem) {
+  .header-tools > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+.lang-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9rem;
+  height: 1.5rem;
+  padding: 0 0.3rem;
+  border-radius: 6px;
+  background: var(--sage-wash);
+  color: var(--sage-deep);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
 .text-toggle-mark {
   font-family: var(--font-display);
   font-size: 0.85rem;

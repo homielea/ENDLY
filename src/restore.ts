@@ -1,6 +1,15 @@
-import { PATHS, NOTE_FIELDS, WISH_FIELDS, PREP_CATEGORIES, PREP_FIELDS, CARE_FLOW } from './content';
-import { CARE_SECTION, CARE_START_PREFIX } from './summary';
+import { CONTENT, type Content } from './content';
 import { emptyState, type State } from './store';
+import { T, UI_TEXT, LANGS } from './i18n';
+
+/** A summary may be written in either language (or, from older versions, mixed). */
+const BOTH: Content[] = LANGS.map((l) => CONTENT[l]);
+const BOTH_UI = LANGS.map((l) => UI_TEXT[l]);
+const PATH_COUNT = CONTENT.en.paths.length;
+const any = <X>(pick: (c: Content) => readonly X[]): X[] => BOTH.flatMap(pick);
+const anyUi = (pick: (u: (typeof BOTH_UI)[number]) => string): string[] => BOTH_UI.map(pick);
+/** "Punto de partida: " / "Starting point: ": the text before the choice in the summary line. */
+const START_PREFIXES = BOTH_UI.map((u) => u.careStartMeta('\u0000', '').split('\u0000')[0]);
 
 /** Largest summary we will try to read (about 1 MB of text). */
 export const MAX_RESTORE_CHARS = 1_000_000;
@@ -29,14 +38,12 @@ type Target =
  */
 export function parseSummary(markdown: string): RestoreResult {
   if (markdown.length > MAX_RESTORE_CHARS) {
-    return { ok: false, error: 'This file is too large to be an Endly summary.' };
+    return { ok: false, error: T.tooLarge };
   }
   const lines = markdown.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
-  if (!lines.some((l) => l.trim() === '# Endly summary')) {
-    return {
-      ok: false,
-      error: 'This does not look like an Endly summary. It should start with the line “# Endly summary”.',
-    };
+  const titles = anyUi((u) => `# ${u.summaryHeading}`);
+  if (!lines.some((l) => titles.includes(l.trim()))) {
+    return { ok: false, error: T.notSummary };
   }
 
   const state = emptyState();
@@ -50,8 +57,13 @@ export function parseSummary(markdown: string): RestoreResult {
     const h2 = line.match(/^## (.+)$/);
     if (h2) {
       const title = h2[1].trim();
-      const p = PATHS.findIndex((x) => x.title === title);
-      section = p >= 0 ? p : title === 'My wishes' ? 100 : title === 'Preparation notes' ? 200 : title === CARE_SECTION ? 300 : -1;
+      let p = -1;
+      for (const c of BOTH) if (p < 0) p = c.paths.findIndex((x) => x.title === title);
+      section = p >= 0 ? p
+        : anyUi((u) => u.nav.wishes).includes(title) ? 100
+        : anyUi((u) => u.prepCardTitle).includes(title) ? 200
+        : BOTH.some((c) => c.care.title === title) ? 300
+        : -1;
       target = null;
       continue;
     }
@@ -60,34 +72,35 @@ export function parseSummary(markdown: string): RestoreResult {
     if (h3) {
       const title = h3[1].trim();
       target = null;
-      if (section >= 0 && section < PATHS.length) {
-        const m = title.match(/^Step (\d+):/);
+      if (section >= 0 && section < PATH_COUNT) {
+        const m = title.match(/^(?:Step|Paso) (\d+):/);
         const stepIndex = m ? Number(m[1]) - 1 : -1;
-        if (stepIndex >= 0 && stepIndex < PATHS[section].steps.length) {
+        if (stepIndex >= 0 && stepIndex < CONTENT.en.paths[section].steps.length) {
           target = { kind: 'path', pathIndex: section, stepIndex };
         }
       } else if (section === 100) {
         target = { kind: 'wishes' };
       } else if (section === 200) {
-        const cat = PREP_CATEGORIES.find((c) => c.label === title);
+        const cat = any((c) => c.prepCategories).find((c) => c.label === title);
         if (cat) target = { kind: 'prep', key: cat.key };
       } else if (section === 300) {
-        if (title === 'Conversación') target = { kind: 'care-talk' };
-        else if (title === CARE_FLOW.next.heading) target = { kind: 'care-next' };
+        if (anyUi((u) => u.careConversation).includes(title)) target = { kind: 'care-talk' };
+        else if (BOTH.some((c) => c.care.next.heading === title)) target = { kind: 'care-next' };
       }
       continue;
     }
 
     if (!target) continue;
 
-    if (target.kind === 'path' && line.startsWith('Skipped for now.')) {
-      const path = PATHS[target.pathIndex];
+    if (target.kind === 'path' && anyUi((u) => `${u.status.skipped}.`).some((x) => line.startsWith(x))) {
+      const path = CONTENT.en.paths[target.pathIndex];
       state.paths[path.id].steps[path.steps[target.stepIndex].id].skipped = true;
       continue;
     }
 
-    if (target.kind === 'care-talk' && line.startsWith(CARE_START_PREFIX)) {
-      const start = CARE_FLOW.starts.find((s) => line.startsWith(`${CARE_START_PREFIX}${s.choice}.`));
+    const prefix = START_PREFIXES.find((x) => line.startsWith(x));
+    if (target.kind === 'care-talk' && prefix) {
+      const start = any((c) => c.care.starts).find((s) => line.startsWith(`${prefix}${s.choice}.`));
       if (start) {
         state.care.start = start.id;
         state.care.stage = 'talk';
@@ -113,34 +126,34 @@ export function parseSummary(markdown: string): RestoreResult {
 
     const name = label[1];
     if (target.kind === 'path') {
-      const field = NOTE_FIELDS.find((f) => f.label === name);
+      const field = any((c) => c.noteFields).find((f) => f.label === name);
       if (!field) continue;
-      const path = PATHS[target.pathIndex];
+      const path = CONTENT.en.paths[target.pathIndex];
       const notes = state.paths[path.id].steps[path.steps[target.stepIndex].id];
       notes[field.key] = text;
       notes.skipped = false;
       found++;
     } else if (target.kind === 'wishes') {
-      const field = WISH_FIELDS.find((f) => f.label === name);
+      const field = any((c) => c.wishFields).find((f) => f.label === name);
       if (!field) continue;
       state.wishes[field.key] = text;
       found++;
     } else if (target.kind === 'care-talk') {
-      if (name !== CARE_FLOW.reflectionLabel) continue;
+      if (!BOTH.some((c) => c.care.reflectionLabel === name)) continue;
       state.care.reflection = text;
       found++;
     } else if (target.kind === 'care-next') {
       const care = state.care;
-      if (name === CARE_FLOW.next.actionLabel) care.nextAction = text;
-      else if (name === CARE_FLOW.next.whoLabel) care.nextWho = text;
-      else if (name === CARE_FLOW.next.whenLabel) {
-        const option = CARE_FLOW.revisit.find((o) => o.label === text);
+      if (BOTH.some((c) => c.care.next.actionLabel === name)) care.nextAction = text;
+      else if (BOTH.some((c) => c.care.next.whoLabel === name)) care.nextWho = text;
+      else if (BOTH.some((c) => c.care.next.whenLabel === name)) {
+        const option = any((c) => c.care.revisit).find((o) => o.label === text);
         if (!option) continue;
         care.nextWhen = option.key;
       } else continue;
       found++;
     } else {
-      const field = PREP_FIELDS.find((f) => f.label === name);
+      const field = any((c) => c.prepFields).find((f) => f.label === name);
       if (!field) continue;
       state.prep[target.key as keyof State['prep']][field.key] = text;
       found++;
@@ -148,7 +161,7 @@ export function parseSummary(markdown: string): RestoreResult {
   }
 
   if (found === 0) {
-    return { ok: false, error: 'This summary has no written notes in it, so there is nothing to restore.' };
+    return { ok: false, error: T.noNotes };
   }
   return { ok: true, state, found };
 }

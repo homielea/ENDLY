@@ -1,10 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { emptyState, normalize, resetCare, careHasNextStep } from '../src/store';
 import { toMarkdown, hasAnyContent } from '../src/summary';
 import { parseSummary } from '../src/restore';
 import { CARE_FLOW } from '../src/content';
+import { setLang } from '../src/i18n';
 
 describe('Spanish care-wishes flow', () => {
+  beforeEach(() => setLang('es'));
+  afterEach(() => setLang('en'));
+
   it('offers exactly two starting points, each with an opening line and a question', () => {
     expect(CARE_FLOW.starts.map((s) => s.choice)).toEqual([
       'Quiero hablar de mis deseos',
