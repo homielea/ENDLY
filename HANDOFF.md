@@ -4,7 +4,7 @@ _Updated after each increment. Distinguishes deployed, pushed, and local-only wo
 
 ## Current state (2026-12-12)
 - **Full Spanish version + language switch** on branch `claude/endly-full-spanish` (PR open, not merged).
-  `npm run check`: 30 unit, 29 browser, all pass. Deployed to the same Artifact as version 5 from that
+  `npm run check`: 30 unit, 29 browser, all pass. Deployed to the same Artifact as version 5 (`1797099297-15f3`) from that
   branch, so `main` is behind the live app until the PR is merged.
 - Open: a native Spanish speaker should read the Spanish wording once.
 
